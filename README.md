@@ -77,21 +77,18 @@ Code2Report/
 ├── README.md
 ├── .gitignore
 ├── .env.example
-├── apps/
-│   ├── frontend/
-│   └── backend/
-├── agent-instructions/
+├── .github/
 │   └── copilot-instructions.md
-├── n8n-agents/
-│   ├── leonard/
-│   ├── sean/
-│   ├── bob/
-│   ├── cheparti/
-│   └── melvin/
-└── docs/
+├── docs/
     ├── architecture/
     ├── evaluation/
     └── integration/
+└── n8n-agents/
+    └── leonard/
+        └── leonard/
+            ├── README.md
+            └── agent-instructions/
+                └── copilot-instructions.md
 ```
 
 The actual n8n workflows are maintained in n8n. This repository contains their supporting documentation and integration specifications, not duplicate workflow implementations.
@@ -122,7 +119,7 @@ Additional technical documentation:
 - `docs/architecture/` – System architecture.
 - `docs/evaluation/` – Testing and evaluation methodology.
 - `docs/integration/` – Component communication and integration contracts.
-- `n8n-agents/` – Individual agent documentation.
+- `n8n-agents/leonard/leonard/` – Leonard's agent documentation and instructions.
 
 ## 10. Security
 
