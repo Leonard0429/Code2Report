@@ -58,7 +58,7 @@ Each agent must have:
 - Error-handling procedures.
 - Evaluation criteria.
 
-Individual agent architectures and implementation details are documented within their respective ownership directories.
+The team-owned agent components for Leonard, Sean, Bob, Cheparti and Melvin are documented in their respective ownership directories under `n8n-agents/`. These ownership areas are part of the system architecture; component-specific implementation details remain in their individual documentation.
 
 The actual n8n workflows are maintained in n8n and are not duplicated in this repository.
 

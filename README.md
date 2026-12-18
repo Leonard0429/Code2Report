@@ -46,12 +46,7 @@ Responsible for detecting new GitHub commits and retrieving relevant commit info
 
 Responsible for analysing the commit and identifying its impact on the wider project.
 
-The Code Analysis component includes:
-
-- B01 – Code Analysis Orchestrator.
-- B02 – Code Understanding Agent.
-- B03 – Dependency, Architecture and API Analysis Agent.
-- B04 – Documentation and Testing Agent.
+The system's team-owned agent components support the analysis and processing stages. Component-specific responsibilities are documented in their respective ownership directories.
 
 ### Part C – Result Processing
 
@@ -77,18 +72,33 @@ Code2Report/
 ├── README.md
 ├── .gitignore
 ├── .env.example
-├── .github/
+├── apps/
+│   ├── frontend/
+│   │   └── README.md
+│   └── backend/
+│       └── README.md
+├── agent-instructions/
 │   └── copilot-instructions.md
-├── docs/
+├── n8n-agents/
+│   ├── leonard/
+│   │   ├── README.md
+│   │   └── agent-instructions/
+│   │       └── copilot-instructions.md
+│   ├── sean/
+│   │   └── README.md
+│   ├── bob/
+│   │   └── README.md
+│   ├── cheparti/
+│   │   └── README.md
+│   └── melvin/
+│       └── README.md
+└── docs/
     ├── architecture/
+    │   └── README.md
     ├── evaluation/
+    │   └── README.md
     └── integration/
-└── n8n-agents/
-    └── leonard/
-        └── leonard/
-            ├── README.md
-            └── agent-instructions/
-                └── copilot-instructions.md
+        └── README.md
 ```
 
 The actual n8n workflows are maintained in n8n. This repository contains their supporting documentation and integration specifications, not duplicate workflow implementations.
@@ -119,7 +129,8 @@ Additional technical documentation:
 - `docs/architecture/` – System architecture.
 - `docs/evaluation/` – Testing and evaluation methodology.
 - `docs/integration/` – Component communication and integration contracts.
-- `n8n-agents/leonard/leonard/` – Leonard's agent documentation and instructions.
+- `agent-instructions/` – Shared development instructions for all team members.
+- `n8n-agents/` – Individually owned agent component documentation.
 
 ## 10. Security
 
