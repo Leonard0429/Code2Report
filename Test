@@ -1,0 +1,14 @@
+{
+  "valid": true,
+  "repository": "Leonard0429/Code2Report",
+  "branch": "main",
+  "commit_id": "example_commit_sha",
+  "commit_message": "Update README",
+  "changed_files": [
+    {
+      "path": "README.md",
+      "change_type": "modified"
+    }
+  ],
+  "total_changed_files": 1
+}
