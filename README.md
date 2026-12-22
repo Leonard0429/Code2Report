@@ -1,6 +1,6 @@
 # Code2Report
 
-Code2Report is a proposed agentic documentation synchronizer for Year 3 Polytechnic Final Year Project teams. It connects a team's active GitHub codebase with its technical report so code changes can be analyzed and proposed report updates reviewed before approval. 
+Code2Report is a proposed agentic documentation synchronizer for Year 3 Polytechnic Final Year Project teams. It connects a team's active GitHub codebase with its technical report so code changes can be analyzed and proposed report updates reviewed before approval. 1
 
 This repository currently contains the project foundation and planning documents only. The application, agents, integrations, and workflows described here are proposed; they are not implemented by these placeholders.
 
