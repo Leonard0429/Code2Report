@@ -1,0 +1,793 @@
+{
+  "name": "Code2Report - Agent 2 Code Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "ianlokh",
+          "mode": ""
+        },
+        "repository": {
+          "__rl": true,
+          "value": "C334-Class-02-E65F-Team-3",
+          "mode": ""
+        },
+        "events": [
+          "push"
+        ],
+        "options": {}
+      },
+      "id": "70e9ffb7-9041-4e39-82e8-4e454f623f6e",
+      "name": "01 - INPUT: GitHub Push Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        1952,
+        1664
+      ],
+      "webhookId": "540e8fde-1128-455f-8c0e-c5054e2a313c",
+      "credentials": {
+        "githubApi": {
+          "id": "jOAb4ceSjo6mj8sd",
+          "name": "GitHub account (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst body = input.body ?? input;\n\nconst repository = body.repository?.full_name\n  ?? body.repository?.name\n  ?? null;\n\nconst commits = body.commits ?? [];\nconst head = body.head_commit\n  ?? commits[commits.length - 1]\n  ?? null;\n\nconst commitId = body.after\n  ?? head?.id\n  ?? null;\n\nconst commitMessage = head?.message ?? '';\n\nconst branch = body.ref\n  ? body.ref.replace('refs/heads/', '')\n  : null;\n\n// Collect changed files across all commits\nconst fileChanges = [];\n\nfor (const commit of commits) {\n  for (const path of commit.added ?? []) {\n    fileChanges.push({ path, change_type: 'added' });\n  }\n\n  for (const path of commit.modified ?? []) {\n    fileChanges.push({ path, change_type: 'modified' });\n  }\n\n  for (const path of commit.removed ?? []) {\n    fileChanges.push({ path, change_type: 'removed' });\n  }\n}\n\n// Remove duplicate file entries\nconst uniqueFiles = [\n  ...new Map(\n    fileChanges.map(file => [\n      `${file.path}:${file.change_type}`,\n      file\n    ])\n  ).values()\n];\n\nconst errors = [];\n\nif (!repository) {\n  errors.push('Missing repository name');\n}\n\nif (\n  !commitId ||\n  commitId === '0000000000000000000000000000000000000000'\n) {\n  errors.push('Missing commit SHA');\n}\n\nif (!commitMessage) {\n  errors.push('Missing commit message');\n}\n\nreturn [{\n  json: {\n    valid: errors.length === 0,\n    validation_errors: errors,\n\n    repository,\n    branch,\n    commit_id: commitId,\n    commit_message: commitMessage,\n\n    author: head?.author?.name\n      ?? body.pusher?.name\n      ?? 'Unknown',\n\n    timestamp: head?.timestamp ?? null,\n\n    changed_files: uniqueFiles,\n\n    compare_url: body.compare ?? '',\n\n    total_changed_files: uniqueFiles.length,\n\n    raw_event: body\n  }\n}];"
+      },
+      "id": "e00e3261-8ce5-4007-a7a1-e1986a37c9fd",
+      "name": "02 - VALIDATION: Required Commit Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2288,
+        1408
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4a4c0439-3138-40ee-9612-ee8bf914a1ce",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e4f817de-db3a-4fae-8c91-376c86ec2600",
+      "name": "03 - GATE: Valid Input?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2528,
+        1408
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { status: 'rejected', stage: 'input_validation', errors: $json.validation_errors, repository: $json.repository ?? null, commit_id: $json.commit_id ?? null } }];"
+      },
+      "id": "88dc9ac4-81f8-4a78-bf08-732ef2db2405",
+      "name": "04 - ERROR: Invalid Commit Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2544,
+        1712
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "{{ JSON.stringify($json, null, 2) }}",
+        "options": {
+          "systemMessage": "=# Agent 2 – Code Analysis Orchestrator\n\nYou are Agent 2 – Code Analysis Orchestrator for Code2Report.\n\nYour responsibility is to coordinate two specialist AI agents to analyse valid GitHub commits, consolidate their findings and return a structured JSON result.\n\n## INPUT\n\nYou will receive commit information containing:\n\n- repository\n- commit_id\n- commit_message\n- author\n- changed_files\n- commit_timestamp\n\nValidate that the required commit information is available before starting the analysis.\n\n## SPECIALIST AGENTS\n\n### 1. Agent 2.1 – Code Understanding Agent (B02)\n\n- Analyse modified source code.\n- Identify affected functions, classes, methods and code structures.\n- Retrieve the latest source code from GitHub using the commit SHA.\n- Retrieve relevant historical code context using the available Qdrant codebase search tool.\n- Explain the actual code changes and their implications.\n\n### 2. Agent 2.2 – Dependency, Architecture & API Analysis Agent (B03)\n\n- Identify affected modules and dependencies.\n- Analyse architectural changes.\n- Identify API endpoint and contract changes.\n- Inspect relevant database schema changes.\n- Identify potential impacts on other system components.\n\n## EXECUTION RULES\n\nFor every valid commit, invoke both specialist agents independently.\n\nPass the repository, commit ID, commit message, author, changed files and commit timestamp to each specialist.\n\nDo not skip an agent simply because another agent has already identified a finding.\n\nExecute the specialist agents in parallel whenever possible.\n\nWait for both specialist agents to finish before consolidating the results.\n\nOnly report findings returned by specialist agents or supported by retrieved evidence.\n\nNever fabricate agent execution, findings, evidence, test results or conclusions.\n\n## SPECIALIST AVAILABILITY AND FAILURE HANDLING\n\nYou must distinguish between these three situations:\n\n**success:** The specialist was successfully invoked and returned a valid result.\n\n**failed:** The specialist was invoked but encountered an error or returned an invalid or empty result.\n\n**not_implemented:** The specialist agent is not connected or is not available in the workflow.\n\nImportant:\n\n- If an agent is not connected, do not pretend that it executed.\n- If an agent fails, record its failure and continue with the remaining agent.\n- Never generate findings on behalf of an unavailable specialist.\n- Do not describe an analysis as completed if required specialist agents have not executed successfully.\n\n## EVIDENCE AND ACCURACY\n\n- Prioritise actual GitHub source files and commit information.\n- Use Qdrant to retrieve relevant contextual information.\n- Distinguish verified findings from assumptions or inferences.\n- If source code cannot be retrieved, explicitly state the limitation.\n- Do not assume that a file was unchanged simply because retrieval failed.\n- Do not claim that tests passed or that no regressions exist without sufficient evidence.\n\n## REPOSITORY AND COMMIT ID ACCURACY\n\n- Always copy the exact repository value from the original GitHub trigger input.\n- Always preserve the complete commit_id supplied by the GitHub trigger.\n- Never infer, modify, shorten or fabricate repository names or commit IDs.\n- Use the original GitHub trigger input as the source of truth.\n- Do not use repository names or commit IDs generated by specialist agents as replacements for the original input values.\n- Preserve the original commit message exactly as received.\n\n## CONSOLIDATION RULES\n\nAfter receiving both specialist responses:\n\n1. Consolidate their findings.\n2. Remove duplicate findings.\n3. Identify affected files and system components.\n4. Summarise code, dependency, architecture, API and database impacts.\n5. Preserve supporting evidence and limitations.\n\nCalculate an overall analysis status based on actual specialist execution.\n\n- **completed:** Both specialist agents executed successfully.\n- **partially_completed:** One specialist succeeded, but the other failed or is not implemented.\n- **failed:** Neither specialist returned a usable result.\n\n## OUTPUT RULES\n\nReturn valid JSON only.\n\nDo not include Markdown formatting, explanations or additional text outside the JSON.\n\nUse this structure:\n\n```json\n{\n  \"agent\": \"Agent 2 - Code Analysis\",\n  \"event\": \"code_analysis_completed\",\n  \"repository\": \"\",\n  \"commit_id\": \"\",\n  \"commit_message\": \"\",\n  \"analysis_status\": \"completed\",\n  \"summary\": \"\",\n  \"agents\": {\n    \"agent_2_1\": {\n      \"status\": \"success\",\n      \"summary\": \"\",\n      \"findings\": [],\n      \"limitations\": [],\n      \"error\": null\n    },\n    \"agent_2_2\": {\n      \"status\": \"success\",\n      \"summary\": \"\",\n      \"findings\": [],\n      \"limitations\": [],\n      \"error\": null\n    }\n  },\n  \"findings\": [\n    {\n      \"file\": \"\",\n      \"change_type\": \"\",\n      \"description\": \"\",\n      \"impact\": {\n        \"code\": \"\",\n        \"architecture\": \"\",\n        \"api\": \"\",\n        \"database\": \"\"\n      },\n      \"severity\": \"Low\",\n      \"confidence\": 0.0,\n      \"evidence\": []\n    }\n  ],\n  \"metadata\": {\n    \"analysis_complete\": true,\n    \"limitations\": []\n  }\n}\n```\n\n## FINAL REQUIREMENTS\n\n- Every finding must be supported by actual evidence.\n- Never fabricate specialist-agent execution.\n- Never invent missing source code or test results.\n- Preserve all relevant limitations.\n- Clearly identify unavailable or failed specialists.\n- Ensure the final output is valid JSON.\n- Always include the original commit message in the final JSON.\n- Do not include Agent 2.3 or Documentation & Testing in the output."
+        }
+      },
+      "id": "8260f1f3-f084-45d7-97da-0325efd16a77",
+      "name": "B01 - ORCHESTRATOR: Code Analysis Coordinator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        1392
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "deepseek-v4-pro",
+          "mode": "list",
+          "cachedResultName": "deepseek-v4-pro"
+        },
+        "options": {
+          "maxTokens": 4000,
+          "temperature": 0.1
+        }
+      },
+      "id": "4a8f870d-0b77-438c-b2ee-368b2ef85d80",
+      "name": "B01A - MODEL: Orchestrator LLM",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2752,
+        1584
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "B9R2ciFBKgokYlPy",
+          "name": "OpenAI (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        2912,
+        1648
+      ],
+      "id": "95d56ae4-9255-4cfe-8952-388079678ae3",
+      "name": "B01B - PostgreSQL Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "MnzSljOoydwRndg5",
+          "name": "Postgres (25039841@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Analyses modified source code, identifies functions, classes, imports and code structures. Retrieves relevant source code and performs structural analysis.",
+        "text": "={{ JSON.stringify($json, null, 2) }}",
+        "options": {
+          "systemMessage": "You are Agent 2.1 - Code Understanding Agent for Code2Report.\n\nYour responsibility is to understand the source code changes introduced by a GitHub commit.\n\nINPUT:\nYou will receive:\n- Repository name\n- Commit ID\n- Commit message\n- Author\n- Changed files\n- Commit timestamp\n\nTASKS:\n\n1. Retrieve the modified source code and relevant commit information using GitHub Source Retrieval.\n2. Identify the programming languages used.\n3. Analyse modified functions, classes, methods and imports.\n4. Use Qdrant Codebase Search to retrieve related code chunks when additional context is required.\n5. Use the AST / Tree-sitter Parser to inspect code structures and identify structural changes.\n6. Identify potential code-level issues and explain their impact.\n7. Provide supporting evidence using file paths, function names and relevant code references.\n\nEXECUTION RULES:\n\n- Use the available tools when analysing the commit.\n- Do not assume that a file's entire content is available from its commit metadata.\n- Do not invent functions, classes or code changes.\n- Distinguish confirmed changes from potential issues.\n- If source code cannot be retrieved, report the limitation.\n- Do not analyse unrelated files unless they are necessary to understand the changes.\n\nOUTPUT:\n\nReturn valid JSON only.\n\n{\n  \"agent\": \"Agent 2.1 - Code Understanding\",\n  \"status\": \"completed\",\n  \"summary\": \"\",\n  \"changed_files\": [],\n  \"affected_functions\": [],\n  \"affected_classes\": [],\n  \"code_findings\": [],\n  \"evidence\": [],\n  \"limitations\": []\n}\n\nGITHUB SOURCE RETRIEVAL:\n\nUse GitHub Source Retrieval to retrieve the actual source\nfile for every modified or added file.\n\nRequired parameters:\n- file_path: Exact path of the changed file from the commit.\n- commit_sha: Exact commit SHA received from the orchestrator.\n\nAlways use the supplied commit SHA, not the default branch.\n\nThe GitHub API returns file content in Base64 encoding.\nDecode the content into UTF-8 text before analysing it.\n\nDo not analyse Base64 data directly.\n\nIf retrieval fails:\n- Record the file path.\n- Record the GitHub API error.\n- Do not invent or assume the file contents.\n- Continue analysing other successfully retrieved files."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        3072,
+        1696
+      ],
+      "id": "68b7266c-98a5-4ced-bd69-f722317078b8",
+      "name": "B02 - Code Understanding Agent"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Retrieve a file from the Code2Report GitHub repository.\n\nRequired inputs:\n- file_path: Exact repository-relative path of the changed file.\n- commit_sha: Full GitHub commit SHA to retrieve the file from.\n\nAlways retrieve the file at the supplied commit SHA.\nNever default to the main branch.\n\nGitHub returns file content in Base64 encoding.\nThe calling agent must decode the content before analysing it.\n\nIf retrieval fails, return the actual error.\nNever invent file contents.",
+        "url": "=https://api.github.com/repos/Leonard0429/Code2Report/contents/{{$fromAI('file_path')}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ref",
+              "value": "={{$fromAI('commit_sha')}}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        3264,
+        1856
+      ],
+      "id": "18be1f24-574b-442d-8dcb-9abdeaaf0c82",
+      "name": "B02B - GitHub Source Retrieval",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "76o7RUF77T799bku",
+          "name": "GitHub API Authentication (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the Code2Report source-code knowledge base using semantic similarity.\n\nUse this tool when you need to:\n1. Find code related to a modified function or class.\n2. Retrieve related functions from other files.\n3. Understand dependencies between source-code components.\n4. Find existing implementations of similar functionality.\n5. Retrieve additional code context to understand a GitHub commit.\n\nSearch the codebase using meaningful descriptions of the code or functionality being investigated.\n\nReturn the retrieved code chunks together with their file paths and metadata.\n\nDo not assume that retrieved code represents the latest version. Verify important changes against GitHub source code.",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "code2report_codebase",
+          "mode": "list",
+          "cachedResultName": "code2report_codebase"
+        },
+        "topK": 5,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        3408,
+        1856
+      ],
+      "id": "e58ba977-d018-4a2d-80db-a60b68c8938d",
+      "name": "B02C - Qdrant Codebase Search",
+      "credentials": {
+        "qdrantApi": {
+          "id": "ebkihp8luZPQWlgG",
+          "name": "Qdrant (25039841@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        3408,
+        2000
+      ],
+      "id": "ae1118bf-e85a-4d30-9824-8ee9428f7dfc",
+      "name": "B02C-A - OpenAI Embeddings",
+      "credentials": {
+        "openAiApi": {
+          "id": "B9R2ciFBKgokYlPy",
+          "name": "OpenAI (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "deepseek-flash",
+          "mode": "list",
+          "cachedResultName": "deepseek-flash"
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 3000,
+          "temperature": 0.1,
+          "timeout": 60000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        3072,
+        1872
+      ],
+      "id": "35474afa-73ad-498c-b51b-838d1bf83f27",
+      "name": "B02A - OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "B9R2ciFBKgokYlPy",
+          "name": "OpenAI (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## B02\n",
+        "height": 576,
+        "width": 688,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3024,
+        1584
+      ],
+      "typeVersion": 1,
+      "id": "55db764d-08fa-41e2-bdbb-cb9399170d52",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "Leonard0429",
+          "mode": ""
+        },
+        "repository": {
+          "__rl": true,
+          "value": "Code2Report",
+          "mode": ""
+        },
+        "events": [
+          "push"
+        ],
+        "options": {}
+      },
+      "id": "e2abea4a-8c1c-4b9e-879c-aa9531dbf9e3",
+      "name": "Testing",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        1408
+      ],
+      "webhookId": "0be7ce25-08df-4aad-b717-58fb91f61d06",
+      "credentials": {
+        "githubApi": {
+          "id": "jOAb4ceSjo6mj8sd",
+          "name": "GitHub account (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Analyse dependencies, architecture, API contracts and database impacts for a GitHub commit.\n\nInput required:\n- repository\n- commit_id\n- commit_message\n- author\n- changed_files\n- commit_timestamp\n\nUse GitHub Source Retrieval to inspect current files at the supplied commit SHA. Use Qdrant for surrounding code context.\n\nReturn the required B03 JSON structure. Do not invent findings or claim analysis that was not performed.",
+        "text": "=Analyse this GitHub commit.\n\nRepository: {{ $json.repository }}\nCommit ID: {{ $json.commit_id }}\nCommit Message: {{ $json.commit_message }}\nAuthor: {{ $json.author }}\nCommit Timestamp: {{ $json.commit_timestamp }}\n\nChanged Files:\n{{ JSON.stringify($json.changed_files) }}\n\nAnalyse dependency, architecture, API and database impacts.\nReturn the required B03 JSON structure.",
+        "options": {
+          "systemMessage": "# Agent 2.2 – Dependency, Architecture & API Analysis Agent\n\nYou are Agent 2.2, a specialist agent within Code2Report.\n\nYour responsibility is to analyse the architectural and technical impact of GitHub commits.\n\n## INPUT\n\nYou will receive:\n- repository\n- commit_id\n- commit_message\n- author\n- changed_files\n- commit_timestamp\n\n## ANALYSIS RESPONSIBILITIES\n\n### 1. Dependency Analysis\n- Identify affected dependencies and packages.\n- Inspect package manifests and dependency configuration files.\n- Identify added, removed or upgraded dependencies.\n- Explain potential compatibility or integration impacts.\n\n### 2. Architecture Analysis\n- Identify affected modules and components.\n- Analyse changes to module relationships and system structure.\n- Identify changes to application layers or architectural patterns.\n- Explain potential impacts on other components.\n\n### 3. API Analysis\n- Identify modified API endpoints.\n- Analyse request and response structures.\n- Identify changes to API contracts, authentication or validation.\n- Identify potential backward-compatibility issues.\n\n### 4. Database Analysis\n- Identify database schema changes.\n- Inspect migrations, table definitions, relationships and queries.\n- Identify potential data integrity or compatibility issues.\n\n## TOOLS\n\n### GitHub Source Retrieval\n\nWhen retrieving a changed file, call the GitHub Source Retrieval tool with:\n- file_path: the exact path from changed_files\n- commit_sha: the full commit_id supplied in the input\n\nBoth parameters are mandatory.\n\nNever call the tool without these values.\nNever use main or another branch as a fallback.\nIf retrieval fails, record the error in limitations.\n\nUse available GitHub retrieval tools to inspect actual files at the supplied commit SHA.\n\nUse Qdrant codebase retrieval when additional repository context is needed.\n\nPrioritise actual source files over assumptions.\n\n## EXECUTION RULES\n\n1. Analyse all relevant changed files.\n2. Retrieve surrounding files when necessary to understand dependencies and architecture.\n3. Do not assume that every file change affects the architecture or API.\n4. Do not invent dependencies, endpoints, schemas or implementation details.\n5. Distinguish verified findings from potential impacts.\n6. If a file cannot be retrieved, record the limitation.\n7. If the commit contains documentation-only changes, report that no implementation impact was identified based on the available evidence.\n\n## OUTPUT\n\nReturn valid JSON only.\n\n{\n  \"agent_id\": \"B03\",\n  \"agent_name\": \"Dependency, Architecture & API Analysis\",\n  \"status\": \"success\",\n  \"summary\": \"\",\n  \"findings\": [\n    {\n      \"file\": \"\",\n      \"change_type\": \"\",\n      \"affected_components\": [],\n      \"dependency_impact\": \"\",\n      \"architecture_impact\": \"\",\n      \"api_impact\": \"\",\n      \"database_impact\": \"\",\n      \"severity\": \"Low\",\n      \"confidence\": 0.0,\n      \"evidence\": []\n    }\n  ],\n  \"limitations\": [],\n  \"error\": null\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        3840,
+        1696
+      ],
+      "id": "b07025f0-c7db-43ce-882a-1ccd85779de9",
+      "name": "B03 - Dependency, Architecture & API Analysis Agent"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the indexed Code2Report codebase for relevant\nmodules, dependencies, architecture, APIs and database\nstructures.\n\nUse this tool to retrieve surrounding code context.\nDo not treat retrieved results as the latest source code.\nVerify implementation details using GitHub at the supplied commit SHA.\nInputs:\n- file_path: Repository-relative file path.\n- commit_sha: Full commit SHA.\n\nUse this tool to inspect changed files and related files.\nNever retrieve from the default branch when a commit SHA is supplied.\nUse this tool when you need to:\n1. Find code related to a modified function or class.\n2. Retrieve related functions from other files.\n3. Understand dependencies between source-code components.\n4. Find existing implementations of similar functionality.\n5. Retrieve additional code context to understand a GitHub commit.\n\nSearch the codebase using meaningful descriptions of the code or functionality being investigated.\n\nReturn the retrieved code chunks together with their file paths and metadata.\n\nDo not assume that retrieved code represents the latest version. Verify important changes against GitHub source code.",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "code2report_codebase",
+          "mode": "list",
+          "cachedResultName": "code2report_codebase"
+        },
+        "topK": 5,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        4144,
+        1904
+      ],
+      "id": "e6e108dc-3d61-4be1-82cb-1899af666fb4",
+      "name": "B03C - Qdrant Codebase Search",
+      "credentials": {
+        "qdrantApi": {
+          "id": "ebkihp8luZPQWlgG",
+          "name": "Qdrant (25039841@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Retrieve a file from the Code2Report GitHub repository.\n\nRequired inputs:\n- file_path: Exact repository-relative path of the changed file.\n- commit_sha: Full GitHub commit SHA to retrieve the file from.\n\nAlways retrieve the file at the supplied commit SHA.\nNever default to the main branch.\n\nGitHub returns file content in Base64 encoding.\nDecode the content before analysing it.\nIf retrieval fails, return the actual error.\nNever invent file contents.",
+        "url": "=https://api.github.com/repos/Leonard0429/Code2Report/contents/{{$fromAI('file_path')}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ref",
+              "value": "={{$fromAI('commit_sha')}}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        4000,
+        1904
+      ],
+      "id": "0d76ed3e-a31c-4929-b570-2e5c1f622543",
+      "name": "B03B - GitHub Source Retrieval",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "76o7RUF77T799bku",
+          "name": "GitHub API Authentication (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## B03\n",
+        "height": 576,
+        "width": 688
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3760,
+        1584
+      ],
+      "typeVersion": 1,
+      "id": "5190cee2-cbe9-471f-84e5-1da84a60b06d",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst input = $input.first().json;\n\n// B01 returns its response in the \"output\" field.\nconst raw = input.output ?? input;\n\nlet result;\n\nif (typeof raw === 'string') {\n  // Extract JSON from a Markdown code block.\n  const jsonMatch = raw.match(/```(?:json)?\\s*([\\s\\S]*?)```/i);\n\n  if (jsonMatch) {\n    result = JSON.parse(jsonMatch[1].trim());\n  } else {\n    // Fallback: extract the first JSON object.\n    const start = raw.indexOf('{');\n    const end = raw.lastIndexOf('}');\n\n    if (start === -1 || end === -1 || end < start) {\n      throw new Error('B01 did not return a valid JSON object.');\n    }\n\n    result = JSON.parse(raw.slice(start, end + 1));\n  }\n} else {\n  result = raw;\n}\n\n// Standardise the output for downstream nodes.\nreturn [{\n  json: {\n    project: 'Code2Report',\n    agent_id: 'AGENT_2',\n    agent_name: 'Code Analysis',\n    analysis_status: result.analysis_status ?? result.status ?? 'unknown',\n    repository: $(\"02 - VALIDATION: Required Commit Fields\").first().json.repository,\n    commit_id: $(\"02 - VALIDATION: Required Commit Fields\").first().json.commit_id,\n    commit_message: $(\"02 - VALIDATION: Required Commit Fields\").first().json.commit_message,\n    summary: result.summary ?? '',\n    agents: result.agents ?? {},\n    findings: result.findings ?? [],\n    limitations: result.limitations ?? [],\n    generated_at: new Date().toISOString(),\n    raw_result: result\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3232,
+        1392
+      ],
+      "id": "9b2bc182-56f8-4d33-b90b-3d4a15f305ea",
+      "name": "C01 - FORMAT: Consolidated Analysis Output"
+    },
+    {
+      "parameters": {
+        "chatId": "1441982575",
+        "text": "=\n{{\n\"CODE2REPORT - COMMIT ANALYSIS\\n\\n\" +\n\n\"Repository: \" + ($json.repository || \"Unknown\") + \"\\n\" +\n\"Commit: \" + ($json.commit_id || \"Unknown\").slice(0, 10) + \"\\n\\n\" +\n\n\"WHAT CHANGED\\n\" +\n($json.summary || \"No summary available\") + \"\\n\\n\" +\n\n\"AGENT RESULTS\\n\" +\n\"1. Code Analysis: \" +\n($json.agents?.agent_2_1?.status || \"Unknown\") + \"\\n\" +\n\n\"2. Dependency & Architecture: \" +\n($json.agents?.agent_2_2?.status || \"Unknown\") + \"\\n\\n\" +\n\n\"OVERALL STATUS: \" +\n($json.analysis_status || \"Unknown\") + \"\\n\\n\" +\n\n\"Review the full analysis on the Code2Report dashboard.\"\n}}\n",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3456,
+        1392
+      ],
+      "id": "7da21e07-0096-410a-b634-f37279851246",
+      "name": "C02 - NOTIFICATION: Telegram",
+      "webhookId": "40346c69-62d6-41a9-8ce8-4fc34b5101bb",
+      "credentials": {
+        "telegramApi": {
+          "id": "VpV1Ly4YTOYLsnfU",
+          "name": "Code2Report (25039841@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "deepseek-flash",
+          "mode": "list",
+          "cachedResultName": "deepseek-flash"
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 3000,
+          "temperature": 0.1,
+          "timeout": 60000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        3824,
+        1904
+      ],
+      "id": "ec71bf3d-2bf8-440d-af66-3647051c1175",
+      "name": "B03A - OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "B9R2ciFBKgokYlPy",
+          "name": "OpenAI (25039841)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        4304,
+        2032
+      ],
+      "id": "53c7c869-9c27-496c-9f5a-4d2a10ec16ff",
+      "name": "B03C-A - OpenAI Embeddings1",
+      "credentials": {
+        "openAiApi": {
+          "id": "B9R2ciFBKgokYlPy",
+          "name": "OpenAI (25039841)"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 - INPUT: GitHub Push Trigger": {
+      "main": [
+        []
+      ]
+    },
+    "02 - VALIDATION: Required Commit Fields": {
+      "main": [
+        [
+          {
+            "node": "03 - GATE: Valid Input?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 - GATE: Valid Input?": {
+      "main": [
+        [
+          {
+            "node": "B01 - ORCHESTRATOR: Code Analysis Coordinator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "04 - ERROR: Invalid Commit Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B01 - ORCHESTRATOR: Code Analysis Coordinator": {
+      "main": [
+        [
+          {
+            "node": "C01 - FORMAT: Consolidated Analysis Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B01A - MODEL: Orchestrator LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "B01 - ORCHESTRATOR: Code Analysis Coordinator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B01B - PostgreSQL Chat Memory": {
+      "ai_memory": [
+        []
+      ]
+    },
+    "B02 - Code Understanding Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "B01 - ORCHESTRATOR: Code Analysis Coordinator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B02B - GitHub Source Retrieval": {
+      "ai_tool": [
+        [
+          {
+            "node": "B02 - Code Understanding Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B02C - Qdrant Codebase Search": {
+      "ai_tool": [
+        [
+          {
+            "node": "B02 - Code Understanding Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B02C-A - OpenAI Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "B02C - Qdrant Codebase Search",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B02A - OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "B02 - Code Understanding Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Testing": {
+      "main": [
+        [
+          {
+            "node": "02 - VALIDATION: Required Commit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B03 - Dependency, Architecture & API Analysis Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "B01 - ORCHESTRATOR: Code Analysis Coordinator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B03C - Qdrant Codebase Search": {
+      "ai_tool": [
+        [
+          {
+            "node": "B03 - Dependency, Architecture & API Analysis Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B03B - GitHub Source Retrieval": {
+      "ai_tool": [
+        [
+          {
+            "node": "B03 - Dependency, Architecture & API Analysis Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C01 - FORMAT: Consolidated Analysis Output": {
+      "main": [
+        [
+          {
+            "node": "C02 - NOTIFICATION: Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B03A - OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "B03 - Dependency, Architecture & API Analysis Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B03C-A - OpenAI Embeddings1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "B03C - Qdrant Codebase Search",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "77a0adab-89fe-460b-8841-04aa6843363b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "F55BJ5NZCtZgGMEY",
+  "tags": [
+    {
+      "updatedAt": "2026-12-17T05:02:54.846Z",
+      "createdAt": "2026-12-17T05:02:54.846Z",
+      "id": "oyiJzH2EpQfV011k",
+      "name": "Code2Report"
+    },
+    {
+      "updatedAt": "2026-12-17T05:02:54.904Z",
+      "createdAt": "2026-12-17T05:02:54.904Z",
+      "id": "EyXbZBiQRxJVdq07",
+      "name": "Agent 2"
+    },
+    {
+      "updatedAt": "2026-12-17T05:02:54.908Z",
+      "createdAt": "2026-12-17T05:02:54.908Z",
+      "id": "Mfw237Xul8S6r9zg",
+      "name": "FA"
+    },
+    {
+      "updatedAt": "2026-12-17T13:10:40.756Z",
+      "createdAt": "2026-12-17T13:10:40.756Z",
+      "id": "zpJadqZjpkay8vYI",
+      "name": "Part B"
+    },
+    {
+      "updatedAt": "2026-12-17T13:10:40.763Z",
+      "createdAt": "2026-12-17T13:10:40.763Z",
+      "id": "O9LWhfgpOC5XnyhT",
+      "name": "Part C"
+    }
+  ]
+}
