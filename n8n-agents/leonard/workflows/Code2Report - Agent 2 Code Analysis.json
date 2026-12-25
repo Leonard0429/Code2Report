@@ -113,6 +113,27 @@
     },
     {
       "parameters": {
+        "method": "POST",
+        "url": "={{$vars.CODE2REPORT_API_BASE_URL}}/api/v1/analyses/b01",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3232,
+        1584
+      ],
+      "id": "39256f4f-ec4e-4cbd-8e35-39ab11d8e87f",
+      "name": "C03 - PERSIST: B01 Analysis",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
         "model": {
           "__rl": true,
           "value": "deepseek-v4-pro",
@@ -717,6 +738,11 @@
         [
           {
             "node": "C02 - NOTIFICATION: Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "C03 - PERSIST: B01 Analysis",
             "type": "main",
             "index": 0
           }

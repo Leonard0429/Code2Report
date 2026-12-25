@@ -1,3 +1,18 @@
 .env
 .env.*
 !.env.example
+
+/apps/frontend/node_modules/
+/apps/frontend/dist/
+/apps/frontend/.vite/
+
+/apps/backend/.venv/
+/apps/backend/__pycache__/
+/apps/backend/**/__pycache__/
+
+# Deployment and local credential material
+*.pem
+*.p12
+*.pfx
+*.key
+.render/

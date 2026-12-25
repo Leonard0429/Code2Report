@@ -74,7 +74,12 @@ Code2Report/
 ├── .env.example
 ├── apps/
 │   ├── frontend/
-│   │   └── README.md
+│   │   ├── public/
+│   │   ├── src/
+│   │   ├── index.html
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   └── vite.config.ts
 │   └── backend/
 │       └── README.md
 ├── agent-instructions/

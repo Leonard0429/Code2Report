@@ -16,7 +16,7 @@ Code2Report consists of several interconnected components:
 - n8n workflows and AI agents
 - Frontend application
 - Backend services
-- Supabase PostgreSQL
+- Aiven PostgreSQL through the FastAPI backend
 - Qdrant vector database
 - OpenAI services
 - Telegram notifications
@@ -51,7 +51,7 @@ It coordinates:
 
 Implementation should prioritise native n8n integration nodes where available.
 
-Actual workflow implementations remain in n8n rather than being duplicated in this GitHub repository.
+Actual workflow implementations remain in n8n. The checked-in B01 JSON file is an existing export used to review and transfer workflow changes; it is not the live workflow.
 
 ## 5. GitHub Integration
 
@@ -95,9 +95,9 @@ The frontend should consume validated backend responses rather than directly acc
 
 ## 8. Database Integration
 
-### Supabase PostgreSQL
+### Aiven PostgreSQL
 
-Used for structured application data, relational records and agent memory where required.
+Used for structured application data and relational records. n8n sends analysis results to FastAPI; FastAPI owns the PostgreSQL write for persisted application analyses.
 
 ### Qdrant
 
@@ -133,6 +133,25 @@ All components exchanging structured information should define:
 - Contract version where necessary.
 
 Changes to shared contracts must be communicated to affected component owners.
+
+### B01 analysis persistence
+
+After B01 and C01 finish, the existing workflow sends the complete C01 envelope
+to `POST /api/v1/analyses/b01`. C01's `raw_result` is the original B01 JSON
+object and is stored without flattening in the `analyses.b01_json` JSONB
+column. FastAPI resolves the repository against existing repository records,
+stores the commit SHA and message, and returns the same frontend-compatible
+analysis shape consumed by the existing analysis API and context. The
+watched GitHub repository must first be registered in Repository Management.
+Unknown repositories are rejected rather than silently added. The
+repository/commit identity makes retries idempotent. Overall statuses remain
+`completed`, `partially_completed`, and `failed`; specialist statuses remain
+`success`, `failed`, and `not_implemented`.
+
+In n8n, set `CODE2REPORT_API_BASE_URL` as an instance/project variable to the
+FastAPI origin (without `/api/v1`). The C03 HTTP Request node appends the API
+path. No database credentials belong in the workflow. The node runs in a
+separate branch from Telegram and continues the workflow if persistence fails.
 
 ## 11. Error Handling and Reliability
 
